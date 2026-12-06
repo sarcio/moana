@@ -1,6 +1,6 @@
 # moana
 
-Monitor and Alarm (v1.1.5)
+Monitor and Alarm (v1.1.6)
 
 > 이전의 moana(v0.3.x, jar 하나로 도는 가벼운 감시 도구)는 [moana-lite](https://github.com/sarcio/moana-lite)로 옮겼습니다.
 
@@ -415,6 +415,7 @@ SALES            2  ord-was02 order_21         logDS                     0d    1
 | v1.1.3 | 2026-12-04 | 장애 타임라인(`incidents`, `timeline`), 반복 포화 JDBC 풀 순위(`pools`), 대시보드 Incidents와 JDBC Pools 메뉴 |
 | v1.1.4 | 2026-12-04 | 이름을 iwms에서 moana로 바꿈(`moana.jar`, `moana-dashboard.war`, `moana.conf`, `moana.allow`, `-Dmoana.home`, 패키지 `io.sarc.moana`) |
 | v1.1.5 | 2026-12-04 | 남은 옛 이름 정리: 대시보드 화면 파일 이름(`/Login.jsp`, `/Main.jsp` 등), 로그인 그림, 콘솔 프롬프트, 알람 형식 기본값 `DEFAULT` |
+| v1.1.6 | 2026-12-05 | WebLogic 프로브가 NAT나 포트 포워딩 뒤에서도 수치를 읽음, WebLogic 프로브에도 호출 주소 제한(`moana.allow`), 실제 WAS 15종에서 확인 |
 | v1.1.2 | 2026-12-04 | `check` 명령, 프로브 없음(`NOPROBE`)과 차단(`DENIED`)을 `DOWN`과 구분 |
 | v1.1.1 | 2026-12-03 | 대시보드 접근 제어 강화, 프로브 기본 차단, 비밀번호 해시 변경 |
 | v1.1.0 | 2026-12-02 | 최초 배포 |

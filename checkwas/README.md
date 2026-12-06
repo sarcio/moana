@@ -9,8 +9,8 @@
 | `jmon` | Tomcat 7 이상(JSP를 배포할 수 없는 서버) | 1.32 | Tomcat 7.0.109, 8.5, 9.0, 9.0.124 |
 | `tomcat6` | Tomcat 6 이하 | 1.22 | Tomcat 9.0 |
 | `weblogic6` | WebLogic 6.1 | 1.11 | 확인하지 못함 |
-| `weblogic8` | WebLogic 8.1 | 1.12 | WebLogic 8.1 SP6 |
-| `weblogic9-11` | WebLogic 9, 10, 11 | 1.22 | WebLogic 9.2 MP3, 10.3.6 |
+| `weblogic8` | WebLogic 8.1 | 1.13 | WebLogic 8.1 SP6 |
+| `weblogic9-11` | WebLogic 9, 10, 11 | 1.23 | WebLogic 9.2 MP3, 10.3.6 |
 | `weblogic12` | WebLogic 12.1 | 1.33 | 확인하지 못함 |
 | `jboss` | JBoss AS 4.2-7.1, EAP 4.3-6.x | 1.41 | JBoss AS 4.2.2, 5.1.0, 6.1.0, 7.1.0, EAP 4.3.0 CP09, 6.1.0, 6.2.0 |
 | `websphere` | WebSphere 8.5, 9.0 | 1.31 | WebSphere 8.5.5.31, 9.0.5.29 |
@@ -41,9 +41,10 @@
 - Tomcat 7.0.109, 8.5, 9.0에서 확인한 것: 위 값들, 기본 풀(DBCP, DBCP2)과 tomcat-jdbc 풀에서 커넥션을 잡았을 때 사용 수 증가, 스레드 상세가 에이전트의 `logs/thrd/`에 남는 것, `moana.allow`의 허용과 거부.
 
 ## weblogic8, weblogic9-11
-- 호출할 때 `listen_ip`, `listen_port`, `console_id`, `console_pw`가 필요합니다. 에이전트는 대상의 `ip_address`, `port`, `console_id`, `console_pw`를 보냅니다. 페이지가 이 주소로 자기 서버에 접속하므로 WAS 안에서도 같은 주소로 접속되어야 합니다.
+- 호출할 때 `console_id`, `console_pw`가 필요합니다. 페이지는 같은 서버의 JNDI에서 이 계정으로 MBean을 읽으므로, 에이전트가 NAT, L4, 포트 포워딩을 거쳐 다른 주소로 부르더라도 됩니다. 같은 서버에서 읽지 못할 때만 에이전트가 보낸 `listen_ip`, `listen_port`(대상의 `ip_address`, `port`)로 접속합니다.
 - 도메인에 등록한 풀마다 커넥션을 빌려 `select 1 from dual`(DB2, SQL Server는 해당 문법)을 실행합니다. 실패하거나 결과가 없으면 오류(500)로 응답하고, 에이전트는 이를 받아 `poolcheck=NO`로 다시 호출한 뒤 `POOL_DOWN`으로 알립니다. 애플리케이션 안에 정의한 데이터소스는 사용 수만 나오고 점검 쿼리는 하지 않습니다.
 - 스레드: 8.1은 실행 큐, 9 이상은 스레드 풀 런타임의 값입니다. `display=THREAD`는 처리 중인 요청의 스레드 이름, 메서드와 경로, 경과 시간을 냅니다.
+- 호출 주소 제한(`moana.allow`)은 `tomcat`과 같습니다(1.13, 1.23부터).
 - WebLogic 8.1 SP6, 9.2 MP3, 10.3.6에서 확인한 것: 힙, 스레드(대기 중인 요청 포함), 풀 사용 수 증가, 첫 번째 풀과 두 번째 풀 각각의 쿼리 실패와 0행, 그때 커넥션이 반납되는 것, 스레드 상세, 에이전트의 `POOL_DOWN` 알람과 복구 알람.
 
 ## jeus (JEUS 5, 6)
@@ -98,7 +99,7 @@ JSP 컴파일을 막아 두었거나 컴파일된 클래스만 반입할 수 있
 | `weblogic6`, `weblogic12` | 첫 번째 풀의 점검 쿼리가 실패하면 그 커넥션을 반납하지 않습니다. 점검할 때마다 하나씩 쌓여 풀이 고갈됩니다 |
 | `weblogic6`, `weblogic12` | 두 번째 이후 풀의 점검 쿼리가 실패하면 정상으로 응답해 풀 다운을 알리지 못합니다. 결과가 0행인 풀도 정상으로 봅니다 |
 | `tomcat6` | 요청 스레드가 아니라 JVM 전체 스레드를 셉니다. 풀 정보가 없습니다 |
-| `tomcat`, `jmon`, `jeus`, `jboss`, `websphere`를 뺀 전체 | 호출 주소 제한이 없습니다. `display=INFO`는 시스템 속성을, `ALL`은 모든 스레드의 스택과 처리 중인 요청의 주소를 보여줍니다. 웹 서버나 WAS 설정으로 호출 주소를 제한하십시오 |
+| `weblogic6`, `weblogic12`, `tomcat6` | 호출 주소 제한이 없습니다. `display=INFO`는 시스템 속성을, `ALL`은 모든 스레드의 스택과 처리 중인 요청의 주소를 보여줍니다. 웹 서버나 WAS 설정으로 호출 주소를 제한하십시오 |
 | `weblogic*`, `jeus`, `websphere` | 관리 콘솔 계정을 요청 파라미터(`console_id`, `console_pw`)로 받습니다. 에이전트와 대시보드는 POST 본문으로 보내 WAS 접근 로그에 남지 않지만, 프로브는 GET 주소로 받아도 응답합니다 |
 | `tomcat`, `jmon`, `jeus`, `jboss`, `websphere`를 뺀 전체 | 호출될 때마다 WAS 표준 출력에 한 줄씩 기록합니다 |
 

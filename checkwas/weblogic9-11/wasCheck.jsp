@@ -35,6 +35,33 @@
 	}
 %>
 <%
+	// Access restriction: the addresses allowed to call this page, separated by commas, in the context
+	// parameter moana.allow of WEB-INF/web.xml (or as -Dmoana.allow=... of the JVM). An entry ending with a dot or
+	// a colon is a prefix ("192.0.2." allows 192.0.2.x) and "*" allows everyone. Not set: only this host itself,
+	// because the page takes an administrator account and shows system properties and thread stacks.
+	String allow = application.getInitParameter("moana.allow");
+	if ( allow == null || allow.trim().length() == 0 )
+		allow = System.getProperty("moana.allow");
+	if ( allow == null || allow.trim().length() == 0 )
+		allow = "127.,::1,0:0:0:0:0:0:0:1";
+	if ( !allow.trim().equals("*") ) {
+		String client = request.getRemoteAddr();
+		boolean allowed = false;
+		String[] entries = allow.split(",");
+		for ( int i = 0; i < entries.length; i++ ) {
+			String e = entries[i].trim();
+			if ( e.length() == 0 )
+				continue;
+			if ( e.equals(client) || ((e.endsWith(".") || e.endsWith(":")) && client.startsWith(e)) )
+				allowed = true;
+		}
+		if ( !allowed ) {
+			response.sendError(403, "not in moana.allow: put the address of the moana server in the context parameter moana.allow");
+			return;
+		}
+	}
+%>
+<%
 	javax.naming.Context ctx = null;
 	weblogic.management.MBeanHome home = null;
 	WebLogicMBean[] pools = null;
@@ -75,12 +102,24 @@
 	{
 		Hashtable props = new Hashtable();
 		props.put(Context.INITIAL_CONTEXT_FACTORY, "weblogic.jndi.WLInitialContextFactory");
-		props.put(Context.PROVIDER_URL, "t3://"+listen_ip+":"+listen_port);
 		props.put(Context.SECURITY_PRINCIPAL, console_id);
 		props.put(Context.SECURITY_CREDENTIALS, console_pw);
-		ctx = new InitialContext(props);
-
-		home = (MBeanHome)ctx.lookup(MBeanHome.LOCAL_JNDI_NAME);
+		// This page runs inside the server, so it asks its own JNDI tree first. The agent may reach the server
+		// through NAT, a load balancer or a forwarded port, and then listen_ip:listen_port is not an address
+		// of this server; it is used only when the local lookup fails.
+		try
+		{
+			ctx = new InitialContext(props);
+			home = (MBeanHome)ctx.lookup(MBeanHome.LOCAL_JNDI_NAME);
+		}
+		catch(Exception localFailed)
+		{
+			try { if ( ctx != null ) ctx.close(); } catch(Exception ce) { }
+			ctx = null;
+			props.put(Context.PROVIDER_URL, "t3://"+listen_ip+":"+listen_port);
+			ctx = new InitialContext(props);
+			home = (MBeanHome)ctx.lookup(MBeanHome.LOCAL_JNDI_NAME);
+		}
 
 // JVMRuntime
                 Set jBeans = home.getMBeansByType("JVMRuntime");
@@ -544,7 +583,7 @@
 %>
 <html>
 <head>
-<title>checkWas.jsp for WebLogic 9/10/11 (2026/12/02, Version 1.22)</title>
+<title>checkWas.jsp for WebLogic 9/10/11 (2026/12/05, Version 1.23)</title>
 </head>
 <body bgcolor=darkorange marginheight="0" marginwidth="0" topmargin="0" leftmargin="0">
 <%=dateStr%><br>
