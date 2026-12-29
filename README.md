@@ -1,6 +1,6 @@
 # moana
 
-Monitor and Alarm (v1.1.10)
+Monitor and Alarm (v1.1.11)
 
 > 이전의 moana(v0.3.x, jar 하나로 도는 가벼운 감시 도구)는 [moana-lite](https://github.com/sarcio/moana-lite)로 옮겼습니다.
 
@@ -236,8 +236,9 @@ url_addr = http://order.sarc.example.com/health
 ```sh
 bin/moana.sh list                              # 잘못 적은 항목은 이유와 함께 표시
 bin/moana.sh check                             # 모든 대상에 한 번씩 물어 응답하는지 확인
-nohup bin/moana.sh start > /dev/null 2>&1 &    # 백그라운드 실행. 실행 로그는 out/에 남습니다
+bin/moana.sh daemon                            # 백그라운드 실행. 출력은 out/moana.out, 프로세스 id는 moana.pid
 bin/moana.sh status                            # 마지막 점검 결과
+bin/moana.sh stop                              # 멈춤
 ```
 
 ```
@@ -261,14 +262,14 @@ was      3  SALES        TCT  192.0.2.13:8080 order_31           NOPROBE  http:/
 3 target(s), 2 not answering as expected
 ```
 
-`bin/moana.sh`는 `java -Dmoana.home=/opt/moana -jar moana.jar`와 같습니다. 멈출 때는 프로세스를 종료합니다. `targets.conf`와 `moana.conf`는 실행 중에 고쳐도 5초 안에 반영됩니다.
+`bin/moana.sh`는 `java -Dmoana.home=/opt/moana -jar moana.jar`와 같습니다. `start`는 포그라운드로, `daemon`은 백그라운드로 띄우고, 이미 떠 있으면 한 번 더 띄우지 않습니다(한 홈에 에이전트가 둘이면 점검과 알람이 두 배가 됩니다). `targets.conf`와 `moana.conf`는 실행 중에 고쳐도 5초 안에 반영됩니다. `moana.conf`는 모든 값을 다시 적용하고, 지운 키는 기본값으로 돌아갑니다.
 
 나머지 설정 파일은 필요할 때 `conf/*.example`을 복사해 만듭니다. 키마다 설명이 예제 안에 있습니다.
 
 | 파일 | 내용 | 필요 |
 |---|---|---|
 | `conf/targets.conf` | 감시 대상. `[was <id>]`, `[con <id>]`(관리 콘솔), `[web <id>]`, `[url <id>]` | 필수 |
-| `conf/moana.conf` | 점검 주기, 타임아웃, 재시도 횟수, 알람 방식 | 없으면 기본값 |
+| `conf/moana.conf` | 점검 주기, 타임아웃, 재시도 횟수, 알람 방식, 로그 보관 일수(`log_keep_days`) | 없으면 기본값 |
 | `conf/schedule.conf` | 알람을 내지 않을 백업(작업) 시간대 | 선택 |
 | `conf/sms.xml` | 담당자 이름별 전화번호 | 선택 |
 
@@ -280,7 +281,7 @@ was      3  SALES        TCT  192.0.2.13:8080 order_31           NOPROBE  http:/
 alarm_command=/opt/moana/bin/send-alarm.sh    # send-alarm.sh <등급> <메시지> [-phone=<번호>]
 ```
 
-등급은 0 복구, 1 정보, 2 경미, 3 주요, 4 심각입니다. 명령 대신 `io.sarc.moana.alarm.AlarmNotifier`를 구현한 클래스를 `alarm_notifier`에 적을 수도 있습니다. 두 방식의 예시가 `examples/alarm/`에 있습니다.
+등급은 0 복구, 1 정보, 2 경미, 3 주요, 4 심각입니다. 명령 대신 `io.sarc.moana.alarm.AlarmNotifier`를 구현한 클래스를 `alarm_notifier`에 적을 수도 있습니다. 두 방식의 예시가 `examples/alarm/`에 있습니다. 명령이 30초(`alarm_command_timeout_ms`) 안에 끝나지 않으면 멈추고 점검을 계속합니다.
 
 ### 4. 대시보드
 
@@ -398,14 +399,14 @@ SALES            2  ord-was02 order_21         logDS                     0d    1
 | `logs/perf/<연월>/<제품>/<그룹>/<대상>/` | 성능 수치(점검마다 한 줄) |
 | `logs/thrd/` | 스레드가 임계치에 이르렀을 때 처리 중이던 요청 |
 
-모두 텍스트 파일입니다. 실제 실행 결과의 예가 `samples/`에 있습니다.
+모두 텍스트 파일입니다. 실제 실행 결과의 예가 `samples/`에 있습니다. 날짜가 붙은 로그는 기본으로 계속 쌓이고, `moana.conf`에 `log_keep_days=90`처럼 적으면 에이전트가 하루에 한 번 그보다 오래된 파일을 지웁니다.
 
 ## 제한 사항
 
 - 실제 서버로 확인한 대상은 Tomcat 7, 8.5, 9, WebLogic 8.1, 9.2, 10.3.6, JEUS 5, 6, WebSphere 8.5.5, 9.0.5, JBoss AS 4.2, 5.1, 6.1, 7.1, EAP 4.3, 6.1, 6.2, Apache HTTP Server 2.4, Nginx입니다. WebLogic 6.1과 12.1, JBoss 4.0, 4.1, WildFly와 EAP 7 이상, LENA, iPlanet은 모의 서버로만 확인했습니다.
 - `jmon.war`는 Tomcat 전용입니다. 다른 WAS는 `wasCheck.jsp`만 지원합니다.
-- 장애가 이어지면 재확인할 때마다 알람이 다시 나갑니다. URL 감시는 복구 알람이 없습니다.
-- 대시보드는 HTTP만 받습니다. 다른 PC에서 볼 때는 HTTPS 프록시를 앞에 둡니다. 계정은 `conf/users.conf`를 고쳐서 관리하며, 풀 정보 삭제는 관리자(`sysop_yn = Y`)만 할 수 있습니다.
+- 장애가 이어지면 재확인할 때마다 알람이 다시 나갑니다. URL 감시는 재확인 없이 실패할 때마다 알람을 내고, 돌아오면 복구 알람을 한 번 보냅니다.
+- 대시보드는 HTTP만 받습니다. 다른 PC에서 볼 때는 HTTPS 프록시를 앞에 둡니다. 계정은 `conf/users.conf`를 고쳐서 관리하며, 풀 정보 삭제는 관리자(`sysop_yn = Y`)만 할 수 있습니다. 같은 ID로 5번 연속 로그인에 실패하면 1분 동안 받지 않습니다.
 - 로그는 `^`로 구분하며 메시지 안의 `^`는 따로 처리하지 않습니다. 다른 도구로 넘길 때는 `export`를 씁니다.
 
 ## 변경 이력
@@ -420,6 +421,7 @@ SALES            2  ord-was02 order_21         logDS                     0d    1
 | v1.1.8 | 2026-12-11 | 운영 현황에서 진행 중 장애 대상을 프로브 점검에 다시 세지 않고, 장애 행에 프로브 조치를 보여줌, 조치 칸에서 상태 코드 접두어 제거 |
 | v1.1.9 | 2026-12-15 | Console 목록 화면에서 콘솔 계정 노출 제거, reload4j, 내장 Tomcat 9.0.125, jQuery 3.7.1, Bootstrap 3.4.1, Linux에서 빌드 |
 | v1.1.10 | 2026-12-16 | Nginx 첫 503 뒤 점검 중단과 이전 수치 기록 수정, targets.conf가 잠시 없어도 점검 유지, id를 숫자로, URL 장애 이력, 실행 중 alarm_notifier 변경 반영, status와 운영 현황이 같은 대상을 셈 |
+| v1.1.11 | 2026-12-29 | 성능 로그가 날짜를 넘겨도 띄운 날 파일에 쌓이던 것, 풀이 많은 WAS의 읽기 타임아웃 누적, 실행 중 `moana.conf` 전체 재적용, 계정 값 인코딩, 멈춘 `alarm_command`, Java 6용 대시보드 클래스 수정. URL 복구 알람, 로그인 실패 제한, `log_keep_days`, `bin/moana.sh daemon`과 `stop` |
 | v1.1.2 | 2026-12-04 | `check` 명령, 프로브 없음(`NOPROBE`)과 차단(`DENIED`)을 `DOWN`과 구분 |
 | v1.1.1 | 2026-12-03 | 대시보드 접근 제어 강화, 프로브 기본 차단, 비밀번호 해시 변경 |
 | v1.1.0 | 2026-12-02 | 최초 배포 |
